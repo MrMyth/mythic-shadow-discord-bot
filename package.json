@@ -1,0 +1,17 @@
+{
+  "name": "mythic-shadow-discord-bot",
+  "displayName": "Mythic Shadow Discord Bot",
+  "version": "2.0",
+  "date": "29.11.2026 13:40",
+  "changes": "Ревизия кода и больше цветов в консоли",
+  "description": "Многофункциональный Discord-бот: мониторинг стримов и постов (VK Play Live, YouTube, Twitch, Kick, Rutube, VK.com Live, GoodGame.ru), интеграция Trello, еженедельный сброс торговцев Division 2, учёт активности, защита каналов, роли-зависимости, секретные торговцы The Division 2, игровое расписание сбросов, автоматическая пересылка медиаконтента, авто-упоминание ролей в каналах новостей, уведомления о Twitch Drops и автопубликация новостей из каналов объявлений.",
+  "scripts": {
+    "build": "python3 -m pip install -r requirements.lock",
+    "build:windows": "python -m pip install -r requirements.lock",
+    "check:syntax": "python -m compileall -q clients constants log_system modules modules_utils scripts scripts_repeatable settings startup tests start.py bot_watchdog.py",
+    "lint": "python tests/selftest.py",
+    "test": "python tests/selftest.py && python -m unittest discover -s tests -p \"test_*.py\"",
+    "start": "python start.py",
+    "dev": "python start.py"
+  }
+}

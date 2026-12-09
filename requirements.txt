@@ -1,0 +1,2 @@
+# Canonical dependency lock.
+-r requirements.lock
