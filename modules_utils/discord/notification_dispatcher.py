@@ -53,6 +53,35 @@ async def _resolve_channel(client: Any, channel_id: Any) -> Optional[Any]:
     return await resolve_discord_channel(client, channel_id)
 
 
+async def _find_existing_forum_thread(forum: Any, name: str) -> Optional[Any]:
+    """Find an already-created forum topic by name, without creating anything.
+
+    Searches active threads first, then recently archived public/private threads.
+    Conservative matching: exact name or trimmed/casefold equality.
+    """
+    wanted = (name or "").strip().casefold()
+    if not wanted:
+        return None
+
+    def _matches(thread: Any) -> bool:
+        thread_name = str(getattr(thread, "name", "") or "").strip().casefold()
+        return thread_name == wanted
+
+    for thread in list(getattr(forum, "threads", None) or []):
+        if _matches(thread):
+            return thread
+
+    fetch_archived = getattr(forum, "fetch_archived_threads", None)
+    if callable(fetch_archived):
+        try:
+            async for thread in fetch_archived(limit=100):
+                if _matches(thread):
+                    return thread
+        except Exception as _exc:
+            log_suppressed_exception(_exc, "notification_dispatcher:find_existing_forum_thread")
+    return None
+
+
 async def _resolve_destination(client: Any, channel_id: Any, thread_id: Any) -> Optional[Any]:
     destination = await _resolve_channel(client, channel_id)
     if not thread_id or destination is None:
@@ -225,6 +254,31 @@ async def dispatch_webhook_or_channel(
         media_files = await collect_embed_media_files(embed, context=context)
         all_files = (files or []) + media_files
         channel_files = refresh_discord_files(all_files)
+
+        if isinstance(channel, discord.ForumChannel):
+            # Discord forums are containers; messages must go to an existing topic
+            # (`discord.Thread`) or a newly created one. Reuse an already-created
+            # topic by name when no explicit `thread_id` was configured.
+            send_cfg_local = cfg if isinstance(cfg, dict) else {}
+            topic_name = str(
+                send_cfg_local.get("forum_topic_name")
+                or send_cfg_local.get("thread_name")
+                or send_cfg_local.get("topic_name")
+                or send_cfg_local.get("name")
+                or send_cfg_local.get("title")
+                or send_cfg_local.get("id")
+                or context
+                or "notification"
+            ).strip()[:100]
+            existing_thread = await _find_existing_forum_thread(channel, topic_name)
+            if existing_thread is None:
+                await _maybe_call(log_channel_error(RuntimeError(
+                    "ForumChannel has no send(); set thread_id/channel_id to an existing topic "
+                    f"or enable auto_create_thread; no existing forum topic named {topic_name!r}"
+                )))
+                return False
+            channel = existing_thread
+
         sent_msg = await channel.send(
             content=content if content else None,
             embed=embed,

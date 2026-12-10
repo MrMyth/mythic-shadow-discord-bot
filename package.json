@@ -1,9 +1,9 @@
 {
   "name": "mythic-shadow-discord-bot",
   "displayName": "Mythic Shadow Discord Bot",
-  "version": "2.0",
-  "date": "29.11.2026 13:40",
-  "changes": "Ревизия кода и больше цветов в консоли",
+  "version": "2.1",
+  "date": "10.12.2026 12:35",
+  "changes": "Мелкие фиксы",
   "description": "Многофункциональный Discord-бот: мониторинг стримов и постов (VK Play Live, YouTube, Twitch, Kick, Rutube, VK.com Live, GoodGame.ru), интеграция Trello, еженедельный сброс торговцев Division 2, учёт активности, защита каналов, роли-зависимости, секретные торговцы The Division 2, игровое расписание сбросов, автоматическая пересылка медиаконтента, авто-упоминание ролей в каналах новостей, уведомления о Twitch Drops и автопубликация новостей из каналов объявлений.",
   "scripts": {
     "build": "python3 -m pip install -r requirements.lock",

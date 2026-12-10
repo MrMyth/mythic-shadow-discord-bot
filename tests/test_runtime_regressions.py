@@ -377,6 +377,90 @@ class NotificationDispatcherTests(unittest.IsolatedAsyncioTestCase):
         forum.send.assert_not_awaited()
         log_fallback_warning.assert_awaited_once()
 
+    async def test_forum_without_thread_id_reuses_existing_topic_by_name(self):
+        from modules_utils.discord import discord_utils, notification_dispatcher
+
+        class FakeForum:
+            id = 2
+            name = "forum"
+
+            def __init__(self):
+                self.threads = []
+                self.send = AsyncMock()
+
+        class FakeThread:
+            id = 42
+            name = "clan_container"
+            parent_id = 2
+
+            def __init__(self):
+                self.send = AsyncMock(return_value=object())
+
+        forum = FakeForum()
+        thread = FakeThread()
+        forum.threads = [thread]
+        channels = {forum.id: forum, thread.id: thread}
+        client = SimpleNamespace(get_channel=lambda channel_id: channels.get(channel_id))
+        bot = SimpleNamespace(discord_bot=client)
+
+        with (
+            patch.object(notification_dispatcher.discord, "ForumChannel", FakeForum),
+            patch.object(notification_dispatcher.discord, "Thread", FakeThread),
+            patch.object(
+                discord_utils,
+                "collect_embed_media_files",
+                new=AsyncMock(return_value=[]),
+            ),
+            patch.object(discord_utils, "refresh_discord_files", side_effect=lambda files: files),
+            patch.object(notification_dispatcher, "_auto_publish", new=AsyncMock()),
+        ):
+            result = await self._dispatch(
+                bot,
+                webhook_url=None,
+                channel_id=forum.id,
+                cfg={"channel_id": forum.id, "name": "clan_container", "thread_id": None},
+                embed=discord.Embed(title="Event"),
+            )
+
+        self.assertTrue(result)
+        forum.send.assert_not_awaited()
+        thread.send.assert_awaited_once()
+
+    async def test_forum_without_thread_id_or_matching_topic_returns_false_not_crash(self):
+        from modules_utils.discord import discord_utils, notification_dispatcher
+
+        class FakeForum:
+            id = 2
+            name = "forum"
+            threads = []
+
+            def __init__(self):
+                self.send = AsyncMock()
+
+        forum = FakeForum()
+        client = SimpleNamespace(get_channel=lambda channel_id: forum if channel_id == forum.id else None)
+        bot = SimpleNamespace(discord_bot=client)
+        log_channel_error = AsyncMock()
+
+        with (
+            patch.object(notification_dispatcher.discord, "ForumChannel", FakeForum),
+            patch.object(discord_utils, "collect_embed_media_files", new=AsyncMock(return_value=[])),
+            patch.object(discord_utils, "refresh_discord_files", side_effect=lambda files: files),
+            patch.object(notification_dispatcher, "_auto_publish", new=AsyncMock()),
+        ):
+            result = await self._dispatch(
+                bot,
+                webhook_url=None,
+                channel_id=forum.id,
+                cfg={"channel_id": forum.id, "name": "missing"},
+                embed=discord.Embed(title="Event"),
+                log_channel_error=log_channel_error,
+            )
+
+        self.assertFalse(result)
+        forum.send.assert_not_awaited()
+        log_channel_error.assert_awaited_once()
+
     async def test_unresolved_forum_topic_never_falls_back_to_parent(self):
         from modules_utils.discord import notification_dispatcher
         from modules_utils.discord.webhook_manager import WebhookManager
